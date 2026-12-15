@@ -129,6 +129,8 @@ void LIOEKF::initFirstLiDAR(const int lidarUpdateFlag) {
   }
 
   lio_map_.Update(curpoints_, initLidarpose_w);
+  // newImuProcess has already propagated the body pose to this update.
+  last_lidar_pose_ = bodystate_cur_.pose * lidar_to_imu_extrinsic;
   is_first_lidar_ = false;
   last_update_t_ = lidar_t_;
   first_lidar_t = lidar_t_;
@@ -281,10 +283,13 @@ void LIOEKF::statePropagation(IMU &imupre, IMU &imucur) {
 
 auto LIOEKF::processScan() {
   Sophus::SE3d lidar_to_imu = Sophus::SE3d(liopara_.Trans_lidar_imu);
-  Sophus::SE3d previous_pose_scan = bodystate_pre_.pose * lidar_to_imu;
-  Sophus::SE3d current_pose_scan = bodystate_cur_.pose * lidar_to_imu;
-  curpoints_w_ = kiss_icp::DeSkewScan(curpoints_, timestamps_per_points_,
-                                      previous_pose_scan, current_pose_scan);
+  if (liopara_.deskew && timestamps_per_points_.size() == curpoints_.size()) {
+    const Sophus::SE3d current_pose_scan = bodystate_cur_.pose * lidar_to_imu;
+    curpoints_w_ = kiss_icp::DeSkewScan(curpoints_, timestamps_per_points_,
+                                        last_lidar_pose_, current_pose_scan);
+  } else {
+    curpoints_w_ = curpoints_;
+  }
   const auto cropped_frame = kiss_icp::Preprocess(
       curpoints_w_, liopara_.max_range, liopara_.min_range);
   auto [source, frame_downsample] = Voxelize(cropped_frame);
@@ -388,6 +393,7 @@ void LIOEKF::lidarUpdate() {
       bodystate_cur_.pose * Sophus::SE3d(liopara_.Trans_lidar_imu);
   Imu_Prediction_Covariance_.setZero();
   lio_map_.Update(frame_downsample, pose_in_lidar_frame);
+  last_lidar_pose_ = pose_in_lidar_frame;
   last_update_t_ = lidar_t_;
 }
 

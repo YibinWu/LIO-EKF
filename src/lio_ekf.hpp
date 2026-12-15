@@ -89,7 +89,7 @@ public:
       timestamps_per_points_ = points_per_scan_time_buffer_.front();
       points_per_scan_time_buffer_.pop_front();
     } else {
-      timestamps_per_points_ = std::vector<double>(curpoints_.size(), 0.0);
+      timestamps_per_points_.clear();
     }
 
     lidar_header_buffer_.pop_front();
@@ -195,6 +195,9 @@ private:
   // imu state (position, velocity, attitude and imu error)
   BodyState bodystate_cur_;
   BodyState bodystate_pre_;
+
+  // LiDAR pose at the previous scan update, not the previous IMU epoch.
+  Sophus::SE3d last_lidar_pose_;
 
   ImuError imuerror_;
 
