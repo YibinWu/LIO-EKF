@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- Same node and parameters as launch/m2dgr/*.launch, without RViz and the bag player.
+     required: roslaunch ends when the node ends, instead of keeping roscore alive. -->
+<launch>
+  <arg name="config" default="m2dgr"/>
+  <arg name="outputdir"/>
+  <rosparam command="load" file="$(find lio_ekf)/config/$(arg config).yaml"/>
+  <param name="outputdir" type="string" value="$(arg outputdir)/"/>
+  <node pkg="lio_ekf" type="lio_ekf_node" name="lio_ekf_node" output="screen"
+        required="true"/>
+</launch>

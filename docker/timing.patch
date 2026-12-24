@@ -1,0 +1,40 @@
+--- a/src/lio_ekf.cpp
++++ b/src/lio_ekf.cpp
+@@ -20,6 +20,8 @@
+ // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ // SOFTWARE.
+ #include "lio_ekf.hpp"
++#include <chrono>
++#include <cstdlib>
+ #include "kiss_icp/core/Deskew.hpp"
+ #include "kiss_icp/core/Preprocessing.hpp"
+ #include "kiss_icp/pipeline/KissICP.hpp"
+@@ -299,7 +301,28 @@
+   return std::make_tuple(source_in_imu_frame, frame_downsample);
+ }
+ 
++namespace {
++// Replication only: writes the wall time of each LiDAR correction step (scan
++// preprocessing, data association, pose update, map update) as "stamp ms".
++struct CorrectionTimer {
++  explicit CorrectionTimer(double stamp) : stamp_(stamp) {}
++  ~CorrectionTimer() {
++    static const char *path = std::getenv("LIO_EKF_TIMING");
++    if (path == nullptr)
++      return;
++    static std::ofstream out(path);
++    const std::chrono::duration<double, std::milli> ms =
++        std::chrono::steady_clock::now() - start_;
++    out << std::fixed << stamp_ << " " << ms.count() << std::endl;
++  }
++  double stamp_;
++  std::chrono::steady_clock::time_point start_ =
++      std::chrono::steady_clock::now();
++};
++} // namespace
++
+ void LIOEKF::lidarUpdate() {
++  const CorrectionTimer timer(lidar_t_);
+ 
+   auto [source, frame_downsample] = processScan();
+   Eigen::Matrix6d imu_pose_covariance = Eigen::Matrix6d::Identity();
